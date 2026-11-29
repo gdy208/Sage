@@ -1,0 +1,142 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android
+    outputs:
+      build_url: ${{ steps.build.outputs.build_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v6
+
+      - name: Verify release tag matches app version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          app_version="$(node -p 'require("./app.json").expo.version')"
+          test "$RELEASE_TAG" = "v$app_version" || {
+            echo "::error::Release tag $RELEASE_TAG must match app.json version v$app_version."
+            exit 1
+          }
+
+      - name: Verify Expo token is configured
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the Expo access token as the repository Actions secret EXPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.23.2
+          cache: npm
+
+      - name: Set up Expo and EAS CLI
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Android
+        id: build
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          npx eas-cli build --platform android --profile production --non-interactive --wait --json > "$RUNNER_TEMP/android-build.json"
+          build_id="$(jq -r 'if type == "array" then .[0].id // empty else .id // empty end' "$RUNNER_TEMP/android-build.json")"
+          test -n "$build_id"
+          echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
+          echo "build_url=https://expo.dev/accounts/gdy208/projects/sage/builds/$build_id" >> "$GITHUB_OUTPUT"
+
+  build-ios:
+    name: Build iOS
+    outputs:
+      build_url: ${{ steps.build.outputs.build_url }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v6
+
+      - name: Verify release tag matches app version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          app_version="$(node -p 'require("./app.json").expo.version')"
+          test "$RELEASE_TAG" = "v$app_version" || {
+            echo "::error::Release tag $RELEASE_TAG must match app.json version v$app_version."
+            exit 1
+          }
+
+      - name: Verify Expo token is configured
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the Expo access token as the repository Actions secret EXPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.23.2
+          cache: npm
+
+      - name: Set up Expo and EAS CLI
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build iOS
+        id: build
+        run: |
+          set -euo pipefail
+          npx eas-cli build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/ios-build.json"
+          build_id="$(jq -r 'if type == "array" then .[0].id // empty else .id // empty end' "$RUNNER_TEMP/ios-build.json")"
+          test -n "$build_id"
+          echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
+          echo "build_url=https://expo.dev/accounts/gdy208/projects/sage/builds/$build_id" >> "$GITHUB_OUTPUT"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release notes with EAS build links
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          ANDROID_BUILD_URL: ${{ needs.build-android.outputs.build_url }}
+          IOS_BUILD_URL: ${{ needs.build-ios.outputs.build_url }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## Builds
+          - Android: [$RELEASE_TAG]($ANDROID_BUILD_URL)
+          - iOS: [$RELEASE_TAG]($IOS_BUILD_URL)
+
+          These links open the EAS build pages. App binaries are managed and signed by EAS.
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
