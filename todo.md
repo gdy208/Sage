@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions CI is prepared on `chore/github-actions-ci`; required-check protection and automated release publishing remain to be verified/configured. No financial features or local database have been implemented.
+Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions CI and required PR checks are being completed in PR #25 / issue #26. EAS release automation is tracked separately in issue #5. No financial features or local database have been implemented.
 
 ## Confirmed product decisions
 
@@ -39,7 +39,7 @@ Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
 - Define the SQLite schema and migration approach in the data-model task.
 - Define the initial default wallets and categories before implementing first-run setup.
-- Complete CI and required-PR-check setup in issue #5; implement automated release publishing later when EAS/build configuration is ready.
+- CI and required PR checks are being implemented in PR #25 / issue #26; EAS release automation is tracked separately in issue #5.
 
 ## Planned maintenance
 
@@ -48,4 +48,4 @@ Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions
 
 ## Next step
 
-Review the scaffold diff and proposed commit. Verify a native launch on an attached device or emulator when available, then close issue #4 after that acceptance check.
+Review PR #25, then merge it to complete issue #26 and validate required checks on `main`.
