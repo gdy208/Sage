@@ -2,7 +2,7 @@
 
 ## Current status
 
-Repository initialization is in progress. No application code or dependencies have been added.
+Expo SDK 58 native TypeScript scaffold is implemented on `chore/expo-scaffold`. Type-check, lint, unit tests, dependency compatibility, Expo config, Metro startup, and Android bundle compilation pass. A native launch on a device/emulator remains unverified because none is attached. No financial features or local database have been implemented.
 
 ## Confirmed product decisions
 
@@ -27,24 +27,25 @@ Repository initialization is in progress. No application code or dependencies ha
 4. Add charts after the underlying numbers are verified.
 5. Add the transfer UI as a separate focused task.
 
-## Completed in this task
+## Completed tasks
 
-- Initialized the repository documentation and ignore rules.
-- Added the project contribution and agent guidelines.
+- Initialized repository documentation and ignore rules.
+- Added project contribution and agent guidelines.
+- Created the public GitHub repository, milestone plan, issues, and project board.
 
 ## Blocked or open decisions
 
-- Choose the exact Expo SDK and project template when application scaffolding begins.
+- Expo SDK 58 and the Expo-supported Node.js ranges are recorded in `package.json` (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`). Your Node 22.23.2 meets this requirement; this environment's shell used Node 26.12.1 to run checks.
+- Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
 - Define the SQLite schema and migration approach in the data-model task.
 - Define the initial default wallets and categories before implementing first-run setup.
 - Configure GitHub Actions for CI and automated releases once the Expo project exists.
-- Decide the GitHub project board structure and default branch protection settings.
 
 ## Planned maintenance
 
-- Improve the README with a clearer overview, Quick Start, development commands, project structure, testing, and release instructions.
-- Track the README improvement as a GitHub issue and milestone after the public repository is created.
+- Improve the README with a clearer overview, Quick Start, development commands, project structure, testing, and release instructions (issue #1).
+- Write a detailed `CONTRIBUTING.md` (issue #3).
 
 ## Next step
 
-Create the initial commit and public GitHub repository, then configure project tracking.
+Review the scaffold diff and proposed commit. Verify a native launch on an attached device or emulator when available, then close issue #4 after that acceptance check.
