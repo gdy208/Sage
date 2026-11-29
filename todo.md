@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo SDK 58 native TypeScript scaffold is implemented on `chore/expo-scaffold`. Type-check, lint, unit tests, dependency compatibility, Expo config, Metro startup, and Android bundle compilation pass. A native launch on a device/emulator remains unverified because none is attached. No financial features or local database have been implemented.
+Expo SDK 58 native TypeScript scaffold is merged on `main`. The README Quick Start and development guide is being updated on `docs/readme-quick-start`. No financial features or local database have been implemented.
 
 ## Confirmed product decisions
 
