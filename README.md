@@ -1,25 +1,75 @@
 # Sage
 
-Sage is a personal mobile app for tracking money flows in FCFA.
+Sage is a mobile app for tracking income, expenses, transfers, and balances across FCFA wallets. It is built with TypeScript and Expo (React Native); the interface is in French, and data is intended to stay on the device in SQLite.
 
-The app will be built with TypeScript and Expo (React Native). It will work locally with SQLite and will not require a server, user account, or automatic bank connection.
+> **Status:** the repository currently contains the app scaffold only. Money tracking and SQLite storage are not implemented yet.
 
-## Planned capabilities
+## Quick Start
 
-- Record income, expenses, and transfers between wallets.
-- Track wallet balances derived from movements.
-- Review monthly totals and category breakdowns.
-- Use French for every user-facing label and message.
-- Store amounts as integer FCFA values and display them as `10 000 F`.
+### Requirements
 
-## Development status
+- Node.js: `^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0` (see [`package.json`](./package.json)).
+- npm, included with Node.js.
+- Expo Go on a physical phone, or a configured platform emulator.
 
-The repository is currently in its initialization phase. Application code and dependencies have not been added yet.
+### Run the app
 
-## Repository language
+```sh
+git clone https://github.com/gdy208/Sage.git
+cd Sage
+npm ci
+npm start
+```
 
-Code, identifiers, comments, commits, and documentation are written in English. The mobile application interface will be written in French.
+Open Expo Go on your phone and scan the QR code shown by Expo. For a phone on the same Wi-Fi network, leave Expo's default LAN connection enabled. If the connection cannot reach your computer, consult the [Expo device setup guide](https://docs.expo.dev/get-started/set-up-your-environment/).
+
+## Development commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the Expo development server. |
+| `npm run android` | Start Expo and open the Android target (requires Android tooling or a connected device). |
+| `npm run ios` | Start Expo and open the iOS target (requires macOS and an iOS simulator). |
+| `npm run typecheck` | Run the TypeScript type-check without emitting files. |
+| `npm run lint` | Run Expo's ESLint checks. |
+| `npm test` | Run the Jest test suite once. |
+| `npm run test:watch` | Run Jest in watch mode. |
+
+## Project structure
+
+```text
+App.tsx                  App entry screen
+src/strings/fr.ts        French user-facing scaffold strings
+__tests__/               Jest tests
+app.json                 Expo app configuration
+```
+
+## Product and data rules
+
+- All user-facing app text is in French; repository code and documentation are in English.
+- Amounts are integer FCFA values, displayed like `10 000 F`.
+- Income, expenses, and transfers are movement types. Transfers do not count toward income or expense totals.
+- Wallet balances are derived from starting balances and movements, never stored separately.
+- Storage is planned to be local SQLite. The app has no planned server, account system, or automatic bank connection.
+
+These are product requirements; implementation is tracked in the [Sage issues](https://github.com/gdy208/Sage/issues).
+
+## Testing
+
+Run the current local checks with:
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+```
+
+Financial calculations will require pure-function unit tests before totals or balances are considered ready.
+
+## Releases
+
+Automated CI and release workflows are planned in [issue #5](https://github.com/gdy208/Sage/issues/5). They are not configured yet.
 
 ## Privacy
 
-Do not commit secrets, real personal financial data, local SQLite databases, CSV exports, or screenshots containing balances.
+Never commit secrets, real financial information, SQLite database files, personal CSV exports, or screenshots that reveal balances. Generated build output and dependency folders should stay out of Git; see [`.gitignore`](./.gitignore).
