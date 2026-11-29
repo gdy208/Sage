@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo SDK 58 native TypeScript scaffold is merged on `main`. The README Quick Start and development guide is being updated on `docs/readme-quick-start`. No financial features or local database have been implemented.
+Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions CI is prepared on `chore/github-actions-ci`; required-check protection and automated release publishing remain to be verified/configured. No financial features or local database have been implemented.
 
 ## Confirmed product decisions
 
@@ -39,7 +39,7 @@ Expo SDK 58 native TypeScript scaffold is merged on `main`. The README Quick Sta
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
 - Define the SQLite schema and migration approach in the data-model task.
 - Define the initial default wallets and categories before implementing first-run setup.
-- Configure GitHub Actions for CI and automated releases once the Expo project exists.
+- Complete CI and required-PR-check setup in issue #5; implement automated release publishing later when EAS/build configuration is ready.
 
 ## Planned maintenance
 

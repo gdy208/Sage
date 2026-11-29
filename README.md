@@ -66,9 +66,9 @@ npm test
 
 Financial calculations will require pure-function unit tests before totals or balances are considered ready.
 
-## Releases
+## CI and releases
 
-Automated CI and release workflows are planned in [issue #5](https://github.com/gdy208/Sage/issues/5). They are not configured yet.
+Pull requests targeting `main` and pushes to `main` run the GitHub Actions checks for type-checking, lint, tests, and Expo dependency compatibility. Automated application releases are still planned in [issue #5](https://github.com/gdy208/Sage/issues/5).
 
 ## Privacy
 
