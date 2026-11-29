@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions CI and required PR checks are being completed in PR #25 / issue #26. EAS release automation is tracked separately in issue #5. No financial features or local database have been implemented.
+Expo SDK 58 scaffold, README, and PR CI are merged on `main`. EAS project `@gdy208/sage` is linked and its production build configuration plus version-tag workflow are prepared on `chore/eas-release-automation`. First release remains blocked on GitHub `EXPO_TOKEN` and verified remote signing credentials for Android and iOS. No financial features or local database have been implemented.
 
 ## Confirmed product decisions
 
@@ -37,9 +37,10 @@ Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions
 
 - Expo SDK 58 and the Expo-supported Node.js ranges are recorded in `package.json` (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`). Your Node 22.23.2 meets this requirement; this environment's shell used Node 26.12.1 to run checks.
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
+- EAS project `@gdy208/sage` is linked to app ID `3d40b224-f825-4d98-9f1a-3ac85f39278a`. Production releases require a GitHub `EXPO_TOKEN` secret and verified Android/iOS EAS signing credentials.
 - Define the SQLite schema and migration approach in the data-model task.
 - Define the initial default wallets and categories before implementing first-run setup.
-- CI and required PR checks are being implemented in PR #25 / issue #26; EAS release automation is tracked separately in issue #5.
+- CI and required PR checks are enabled on `main`; EAS release automation is tracked separately in issue #5.
 
 ## Planned maintenance
 
@@ -48,4 +49,4 @@ Expo SDK 58 scaffold and README Quick Start are merged on `main`. GitHub Actions
 
 ## Next step
 
-Review PR #25, then merge it to complete issue #26 and validate required checks on `main`.
+Review the EAS project configuration and tag-release workflow. Add `EXPO_TOKEN` only as a GitHub Actions secret and configure EAS signing credentials before testing a real release tag.

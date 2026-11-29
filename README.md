@@ -68,7 +68,9 @@ Financial calculations will require pure-function unit tests before totals or ba
 
 ## CI and releases
 
-Pull requests targeting `main` and pushes to `main` run the GitHub Actions checks for type-checking, lint, tests, and Expo dependency compatibility. Automated application releases are still planned in [issue #5](https://github.com/gdy208/Sage/issues/5).
+Pull requests targeting `main` and pushes to `main` run the GitHub Actions checks for type-checking, lint, tests, and Expo dependency compatibility. A `v*` version tag will trigger Android and iOS EAS builds, followed by a GitHub Release with links to both EAS build pages; it will not submit builds to app stores. See [`.github/workflows/release.yml`](./.github/workflows/release.yml) and [`eas.json`](./eas.json).
+
+To enable tag releases, add an Expo access token as the GitHub Actions repository secret `EXPO_TOKEN`. Configure and verify remote signing credentials in EAS for both production platforms before creating a release tag. Never put Expo or store credentials in the repository.
 
 ## Privacy
 

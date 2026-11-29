@@ -4,6 +4,18 @@
     "slug": "sage",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.gdy208.sage"
+    },
+    "ios": {
+      "bundleIdentifier": "com.gdy208.sage"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "3d40b224-f825-4d98-9f1a-3ac85f39278a"
+      }
+    },
+    "owner": "gdy208"
   }
 }
