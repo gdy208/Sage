@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo scaffold, README, PR CI, and EAS project configuration are merged on `main`. Release workflow is being narrowed to an Android-only APK for personal device installation. Issue #6's domain model, proposed SQLite shape, and balance-test plan are merged. No financial logic or SQLite database has been implemented.
+Expo scaffold, README, PR CI, EAS project configuration, and domain-model documentation are merged on `main`. Android-only APK release changes are under review in PR #29; no release tag or EAS build has been run. Issue #5 remains open pending review and a real release test. No financial logic or SQLite database has been implemented.
 
 ## Confirmed product decisions
 
