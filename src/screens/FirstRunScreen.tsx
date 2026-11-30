@@ -4,14 +4,16 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import type { SqlDriver } from '../db/driver';
 import { createWallet, listWallets, WalletValidationError, type NewWallet } from '../db/repositories/wallets';
 import type { Wallet } from '../domain/balances';
-import { formatFcfa } from '../domain/format';
+import { formatFcfa, formatFrenchDate } from '../domain/format';
 import { toIsoTimestamp } from '../domain/time';
 import { validateLocalDate, type LocalDate } from '../domain/validation';
 import { frenchStrings } from '../strings/fr';
 import {
   buildWalletInput,
   firstRunMessage,
+  NAME_SUGGESTIONS,
   parseOpeningAmount,
+  validateDraftDate,
   validateDrafts,
   type FirstRunIssueCode,
   type WalletDraft,
@@ -19,7 +21,7 @@ import {
 
 export interface FirstRunScreenProps {
   readonly driver: SqlDriver;
-  /** Device-local opening date given to every wallet created here. */
+  /** Device-local reference date: today's default and the future-date limit. */
   readonly today: LocalDate;
   /** Called with the stored wallets once creation succeeds. */
   readonly onCreated: (wallets: readonly Wallet[]) => void;
@@ -27,19 +29,28 @@ export interface FirstRunScreenProps {
 
 let draftSequence = 0;
 
-function emptyDraft(): WalletDraft {
+function emptyDraft(today: LocalDate): WalletDraft {
   draftSequence += 1;
-  return { key: `draft-${draftSequence}`, name: '', emoji: '', amountText: '' };
+  return {
+    key: `draft-${draftSequence}`,
+    name: '',
+    emoji: '',
+    amountText: '',
+    openingDateText: today,
+  };
 }
 
 /**
- * First-run screen (issue #10): build several wallets in one pass, each with
- * an emoji and an integer FCFA starting balance, then hand the stored
- * wallets back to the caller. Every message is French; invalid rows are
- * reported inline after the first submission attempt.
+ * First-run screen (issue #10, #36): build several wallets in one pass, each
+ * with a name (free text or one of the suggestion chips), an emoji, an
+ * integer FCFA starting balance and an editable opening date (today by
+ * default, never in the future), then hand the stored wallets back to the
+ * caller. Every message is French; invalid rows are reported inline after
+ * the first submission attempt. Nothing is ever created without an explicit
+ * submission of this screen.
  */
 export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScreenProps) {
-  const [drafts, setDrafts] = useState<readonly WalletDraft[]>(() => [emptyDraft()]);
+  const [drafts, setDrafts] = useState<readonly WalletDraft[]>(() => [emptyDraft(today)]);
   const [showIssues, setShowIssues] = useState(false);
   const [globalMessage, setGlobalMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +63,7 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
   }
 
   function addDraft(): void {
-    setDrafts((previous) => [...previous, emptyDraft()]);
+    setDrafts((previous) => [...previous, emptyDraft(today)]);
     setGlobalMessage(null);
   }
 
@@ -68,7 +79,7 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
       return;
     }
     setShowIssues(true);
-    if (validateDrafts(drafts).length > 0) {
+    if (validateDrafts(drafts, today).length > 0) {
       return;
     }
     const dateValidity = validateLocalDate(today);
@@ -95,7 +106,7 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
     }
   }
 
-  const issues = showIssues ? validateDrafts(drafts) : [];
+  const issues = showIssues ? validateDrafts(drafts, today) : [];
 
   return (
     <ScrollView
@@ -112,6 +123,10 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
       {drafts.map((draft) => {
         const issue = issues.find((candidate) => candidate.key === draft.key);
         const parsed = parseOpeningAmount(draft.amountText);
+        const dateProblem = validateDraftDate(draft, today);
+        const datePreview =
+          dateProblem === undefined ? formatFrenchDate(draft.openingDateText.trim()) : null;
+        const dateIssue = showIssues ? dateProblem : undefined;
         return (
           <View key={draft.key} style={styles.card}>
             <Text style={styles.label}>{frenchStrings.firstRun.nameLabel}</Text>
@@ -122,6 +137,18 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
               placeholder={frenchStrings.firstRun.namePlaceholder}
               autoCapitalize="sentences"
             />
+            <Text style={styles.label}>{frenchStrings.firstRun.nameSuggestionsLabel}</Text>
+            <View style={styles.chipRow}>
+              {NAME_SUGGESTIONS.map((suggestion) => (
+                <Pressable
+                  key={suggestion}
+                  onPress={() => updateDraft(draft.key, { name: suggestion })}
+                  style={styles.chip}
+                >
+                  <Text style={styles.chipLabel}>{suggestion}</Text>
+                </Pressable>
+              ))}
+            </View>
             <Text style={styles.label}>{frenchStrings.firstRun.emojiLabel}</Text>
             <TextInput
               style={styles.input}
@@ -139,7 +166,20 @@ export default function FirstRunScreen({ driver, today, onCreated }: FirstRunScr
               keyboardType="number-pad"
             />
             {parsed.ok && <Text style={styles.preview}>{formatFcfa(parsed.amount)}</Text>}
-            {issue !== undefined && <Text style={styles.error}>{firstRunMessage(issue.code)}</Text>}
+            <Text style={styles.label}>{frenchStrings.firstRun.openingDateLabel}</Text>
+            <TextInput
+              style={styles.input}
+              value={draft.openingDateText}
+              onChangeText={(text) => updateDraft(draft.key, { openingDateText: text })}
+              placeholder={frenchStrings.firstRun.openingDatePlaceholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {datePreview !== null && <Text style={styles.preview}>{datePreview}</Text>}
+            {issue !== undefined && issue.code !== dateIssue && (
+              <Text style={styles.error}>{firstRunMessage(issue.code)}</Text>
+            )}
+            {dateIssue !== undefined && <Text style={styles.error}>{firstRunMessage(dateIssue)}</Text>}
             <Pressable onPress={() => removeDraft(draft.key)} style={styles.removeButton}>
               <Text style={styles.removeLabel}>{frenchStrings.firstRun.removeRow}</Text>
             </Pressable>
@@ -184,6 +224,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#333',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    borderWidth: 1,
+    borderColor: '#20693b',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#f2f7f4',
+  },
+  chipLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#20693b',
   },
   input: {
     borderWidth: 1,
