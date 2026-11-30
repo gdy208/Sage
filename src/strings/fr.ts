@@ -25,4 +25,25 @@ export const frenchStrings = {
     transfer_same_wallet:
       'Le portefeuille source et le portefeuille de destination doivent être différents.',
   } satisfies Record<ValidationErrorCode, string>,
+  /**
+   * Labels, placeholders and actions of the income/expense entry form
+   * (issue #11). One contiguous block; validation messages are not
+   * duplicated here — the form reads `validationErrors` above.
+   */
+  formNewIncomeTitle: 'Nouveau revenu',
+  formNewExpenseTitle: 'Nouvelle dépense',
+  formAmountLabel: 'Montant',
+  formAmountPlaceholder: '0',
+  formWalletLabel: 'Portefeuille',
+  formWalletEmpty: 'Aucun portefeuille disponible.',
+  formCategoryLabel: 'Catégorie',
+  formCategoryEmpty: 'Aucune catégorie disponible.',
+  formDateLabel: 'Date',
+  formDatePlaceholder: 'AAAA-MM-JJ',
+  formSetToday: 'Aujourd’hui',
+  formNoteLabel: 'Note (facultatif)',
+  formNotePlaceholder: 'Ajouter une note…',
+  formSubmitIncome: 'Enregistrer le revenu',
+  formSubmitExpense: 'Enregistrer la dépense',
+  formCancel: 'Annuler',
 } as const;
