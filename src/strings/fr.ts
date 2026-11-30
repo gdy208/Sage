@@ -72,6 +72,10 @@ export const frenchStrings = {
     emptyName: 'Saisissez un nom de portefeuille.',
     emptyEmoji: 'Choisissez un emblème (emoji) pour ce portefeuille.',
     emptyAmount: 'Saisissez un solde de départ, même 0.',
+    emptyDate: 'Saisissez la date d’ouverture (AAAA-MM-JJ).',
+    nameSuggestionsLabel: 'Suggestions de nom',
+    openingDateLabel: 'Date d’ouverture',
+    openingDatePlaceholder: 'AAAA-MM-JJ',
   },
   /**
    * Default category names seeded on first launch (issue #37). One

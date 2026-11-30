@@ -11,8 +11,11 @@ import {
 import {
   buildWalletInput,
   firstRunMessage,
+  isFirstRunRequired,
+  NAME_SUGGESTIONS,
   parseOpeningAmount,
   toLocalDate,
+  validateDraftDate,
   validateDrafts,
   type FirstRunIssueCode,
   type WalletDraft,
@@ -35,7 +38,7 @@ afterEach(async () => {
 });
 
 function draft(partial: Partial<WalletDraft> & { readonly key: string }): WalletDraft {
-  return { name: '', emoji: '', amountText: '', ...partial };
+  return { name: '', emoji: '', amountText: '', openingDateText: TODAY, ...partial };
 }
 
 describe('starting balances (issue #10)', () => {
@@ -112,16 +115,163 @@ describe('parseOpeningAmount', () => {
       code: 'amount_unsafe_integer',
     });
   });
+
+  it("accepts thousands grouped by a regular, non-breaking or narrow space (issue #36)", () => {
+    expect(parseOpeningAmount('10 000')).toEqual({ ok: true, amount: 10000 });
+    expect(parseOpeningAmount('10 000')).toEqual({ ok: true, amount: 10000 });
+    expect(parseOpeningAmount('10 000')).toEqual({ ok: true, amount: 10000 });
+    expect(parseOpeningAmount(' 1 000 000 ')).toEqual({ ok: true, amount: 1000000 });
+    expect(parseOpeningAmount('0')).toEqual({ ok: true, amount: 0 });
+  });
+
+  it('still rejects grouped negative, fractional, garbage and unsafe values', () => {
+    expect(parseOpeningAmount('-10 000')).toEqual({ ok: false, code: 'amount_negative' });
+    expect(parseOpeningAmount('12. 5')).toEqual({ ok: false, code: 'amount_not_integer' });
+    expect(parseOpeningAmount('10 000 F')).toEqual({ ok: false, code: 'amount_not_finite' });
+    expect(parseOpeningAmount('9 007 199 254 740 993')).toEqual({
+      ok: false,
+      code: 'amount_unsafe_integer',
+    });
+  });
+});
+
+describe('opening date field (issue #36)', () => {
+  it('accepts today and past dates but rejects future, empty and malformed ones', () => {
+    expect(
+      validateDraftDate(
+        draft({ key: 'a', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: TODAY }),
+        TODAY,
+      ),
+    ).toBeUndefined();
+    expect(
+      validateDraftDate(
+        draft({ key: 'b', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '2026-11-05' }),
+        TODAY,
+      ),
+    ).toBeUndefined();
+    expect(
+      validateDraftDate(
+        draft({ key: 'c', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '2026-12-31' }),
+        TODAY,
+      ),
+    ).toBe('date_in_future');
+    expect(
+      validateDraftDate(
+        draft({ key: 'd', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '   ' }),
+        TODAY,
+      ),
+    ).toBe('emptyDate');
+    expect(
+      validateDraftDate(
+        draft({ key: 'e', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '30/11/2026' }),
+        TODAY,
+      ),
+    ).toBe('date_invalid');
+  });
+
+  it('reports the opening date through validateDrafts, keyed by draft', () => {
+    expect(
+      validateDrafts(
+        [draft({ key: 'a', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '2027-01-01' })],
+        TODAY,
+      ),
+    ).toEqual([{ key: 'a', code: 'date_in_future' }]);
+    expect(
+      validateDrafts(
+        [draft({ key: 'b', name: 'Cash', emoji: '💰', amountText: '0', openingDateText: '' })],
+        TODAY,
+      ),
+    ).toEqual([{ key: 'b', code: 'emptyDate' }]);
+  });
+
+  it('keeps a past opening date on the wallet and refuses a future one', () => {
+    expect(
+      buildWalletInput(
+        draft({
+          key: 'a',
+          name: ' Cash ',
+          emoji: ' 💰',
+          amountText: ' 5000 ',
+          openingDateText: ' 2026-11-05 ',
+        }),
+        TODAY,
+      ),
+    ).toEqual({
+      name: 'Cash',
+      emoji: '💰',
+      openingAmount: 5000,
+      openingDate: '2026-11-05',
+    });
+    expect(
+      buildWalletInput(
+        draft({ key: 'b', name: 'Cash', emoji: '💰', amountText: '5000', openingDateText: '2027-06-01' }),
+        TODAY,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe('wallet name suggestion chips (issue #36)', () => {
+  it('offers exactly the five French suggestions with Espace first', () => {
+    expect([...NAME_SUGGESTIONS]).toEqual(['Espace', 'Orange Money', 'Max it', 'Wave', 'Espèces']);
+    expect(NAME_SUGGESTIONS[0]).toBe('Espace');
+    for (const suggestion of NAME_SUGGESTIONS) {
+      expect(suggestion.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('first-run trigger (issue #36)', () => {
+  const active: Wallet = {
+    id: 'w1',
+    name: 'Cash',
+    emoji: '💰',
+    openingAmount: 5000,
+    openingDate: OPENING_DATE,
+    archivedAt: null,
+  };
+  const archived: Wallet = { ...active, id: 'w2', archivedAt: CREATED_AT };
+
+  it('requires first run only when no wallet exists, archived rows included', () => {
+    expect(isFirstRunRequired([])).toBe(true);
+    expect(isFirstRunRequired([active])).toBe(false);
+    expect(isFirstRunRequired([archived])).toBe(false);
+    expect(isFirstRunRequired([active, archived])).toBe(false);
+  });
+
+  it('treats a database holding only an archived wallet as already initialised', async () => {
+    // Fresh database: zero wallets, so first run is required.
+    expect(isFirstRunRequired(await listWallets(driver))).toBe(true);
+
+    const id = await createWallet(
+      driver,
+      { name: 'Cash', emoji: '💰', openingAmount: 5000, openingDate: OPENING_DATE },
+      CREATED_AT,
+      () => 'w1',
+    );
+    expect(isFirstRunRequired(await listWallets(driver))).toBe(false);
+
+    // Archive the only wallet: listWallets still returns the row, so the
+    // flow must NOT appear again (archived wallets count as existing).
+    await driver.run('UPDATE wallets SET archived_at = ? WHERE id = ?;', [CREATED_AT, id]);
+    const wallets = await listWallets(driver);
+    expect(wallets).toHaveLength(1);
+    expect(wallets[0].archivedAt).toBe(CREATED_AT);
+    expect(isFirstRunRequired(wallets)).toBe(false);
+  });
 });
 
 describe('first-run draft validation', () => {
   it('reports the first problem of each row, keyed by draft', () => {
-    const issues = validateDrafts([
-      draft({ key: 'a', name: '  ', emoji: '💰', amountText: '1000' }),
-      draft({ key: 'b', name: 'Courses', emoji: '', amountText: '1000' }),
-      draft({ key: 'c', name: 'Courses', emoji: '🛒', amountText: '' }),
-      draft({ key: 'd', name: 'Voyage', emoji: '✈️', amountText: '-5' }),
-    ]);
+    const issues = validateDrafts(
+      [
+        draft({ key: 'a', name: '  ', emoji: '💰', amountText: '1000' }),
+        draft({ key: 'b', name: 'Courses', emoji: '', amountText: '1000' }),
+        draft({ key: 'c', name: 'Courses', emoji: '🛒', amountText: '' }),
+        draft({ key: 'd', name: 'Voyage', emoji: '✈️', amountText: '-5' }),
+      ],
+      TODAY,
+    );
 
     expect(issues).toEqual([
       { key: 'a', code: 'emptyName' },
@@ -133,7 +283,7 @@ describe('first-run draft validation', () => {
 
   it('returns no issue for a fully valid list', () => {
     expect(
-      validateDrafts([draft({ key: 'a', name: 'Cash', emoji: '💰', amountText: '0' })]),
+      validateDrafts([draft({ key: 'a', name: 'Cash', emoji: '💰', amountText: '0' })], TODAY),
     ).toEqual([]);
   });
 
@@ -181,8 +331,12 @@ describe('French first-run strings', () => {
     'submit',
     'title',
     'emptyAmount',
+    'emptyDate',
     'emptyEmoji',
     'emptyName',
+    'nameSuggestionsLabel',
+    'openingDateLabel',
+    'openingDatePlaceholder',
   ];
 
   it('defines a non-empty French message for every rendered state', () => {
@@ -206,6 +360,8 @@ describe('French first-run strings', () => {
       'amount_unsafe_integer',
       'amount_negative',
       'date_invalid',
+      'date_in_future',
+      'emptyDate',
     ];
 
     for (const code of codes) {
