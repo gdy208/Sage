@@ -45,8 +45,7 @@ Expo scaffold, README, PR CI, EAS configuration, domain docs, and the Android AP
 - Jest runs migrations through `node:sqlite` and never exercises `expo-sqlite`. The issue #7 device run is done (2026-11-30, Android 34 emulator + Expo Go 58.0.6, KVM): tables created, ledger `1 init`, second open replayed nothing, `foreign_keys = 1`, RESTRICT blocked the probe delete. Future native-only changes need their own device run.
 - `expo-sqlite` does not set `PRAGMA foreign_keys`; `openConnection()` sets it explicitly on every connection. Never remove it or trust driver defaults (`node:sqlite` defaults ON, other frontends OFF).
 - Run tests with `npm test`, not `npx jest`, so the Node guard fires. The system shell defaults to Node 20.19.2: use `nvm use` (`.nvmrc` = 22) or put the Node 26.12.1 toolchain first on PATH.
-- Six merged branches remain on `origin` (`docs/contributing-guide`, `feat/db-schema`, `feat/balance-functions`, `feat/domain-validation`, `feat/first-run-setup`, `feat/movement-form`) plus four local worktrees in the scratch directory; deletion is pending a decision.
-- Define the initial default wallets and categories before implementing first-run setup.
+- Decided 2026-11-30: default categories — expense: Alimentation, Transport, Logement, Frais, Divers; income: Salaire, Freelance, Remboursement, Divers (`Divers` exists in both kinds). Names live in `strings/fr.ts`, seeding is idempotent and runs once (issue #37). No wallet is ever seeded: the first-launch flow offers suggestion chips Espace, Orange Money, Max it, Wave, Espèces and asks for the opening amount and opening date (issue #36).
 - CI and required PR checks are enabled on `main`; EAS release automation is tracked separately in issue #5.
 
 ## Planned maintenance
