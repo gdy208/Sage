@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo scaffold, README, PR CI, EAS project configuration, domain-model documentation, and the Android APK release switch (PR #29) are merged on `main`; no release tag or EAS build has been run, and issue #5 stays open pending a real release test. The SQLite schema, connection helper, migration runner, driver interface, and the first wallet repository are implemented on `feat/db-schema` (one `docs(db)` commit plus one `feat(db)` commit, 31 passing tests). No balance/totals calculation functions and no movement entry code exist yet.
+Expo scaffold, README, PR CI, EAS project configuration, domain-model documentation, and the Android APK release switch (PR #29) are merged on `main`; no release tag or EAS build has been run, and issue #5 stays open pending a real release test. The SQLite schema, connection helper, migration runner, driver interface, and the first wallet repository are merged on `main` (PR #30, squash `87458d5`, CI green, 31 passing tests), and issue #7 is closed after its device run. No balance/totals calculation functions and no movement entry code exist yet.
 
 ## Confirmed product decisions
 
@@ -55,4 +55,4 @@ Expo scaffold, README, PR CI, EAS project configuration, domain-model documentat
 
 ## Next step
 
-PR #30 is open with CI green and the device run is complete: review and merge it, close issue #7, then start issue #8 (pure balance and totals functions) and issue #9 (validation and French formatting).
+Start issue #8 (pure balance and totals functions, 17-case test plan in `docs/domain-model.md`) and issue #9 (validation and French formatting). Issue #5 still waits on a decision to trigger the first EAS release (`v0.1.0`).
