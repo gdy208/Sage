@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo scaffold, README, PR CI, EAS project configuration, domain-model documentation, and the Android APK release switch (PR #29) are merged on `main`; no release tag or EAS build has been run, and issue #5 stays open pending a real release test. The SQLite schema, connection helper, migration runner, driver interface, and the first wallet repository are merged on `main` (PR #30, squash `87458d5`, CI green, 31 passing tests), and issue #7 is closed after its device run. No balance/totals calculation functions and no movement entry code exist yet.
+Expo scaffold, README, PR CI, EAS configuration, domain docs, and the Android APK release switch (PR #29) are on `main`; no release tag or EAS build has been run, and issue #5 stays open pending a real release test. Closed so far: #3 (contributor guide), #7 (SQLite schema and migrations, device run done), #8 (balance and totals functions), #9 (validation and French formatting), #10 (first-run wallet setup), #11 (income/expense entry form) — merged through PRs #30, #32, #33, #34 and #35, all CI green, 184 tests. The app opens its database, shows the first-run screen when no wallets exist, and the domain layer covers calculations, validation, and French formatting. Not built yet: movement list, totals and balance screens, charts, transfer UI.
 
 ## Confirmed product decisions
 
@@ -45,6 +45,7 @@ Expo scaffold, README, PR CI, EAS project configuration, domain-model documentat
 - Jest runs migrations through `node:sqlite` and never exercises `expo-sqlite`. The issue #7 device run is done (2026-11-30, Android 34 emulator + Expo Go 58.0.6, KVM): tables created, ledger `1 init`, second open replayed nothing, `foreign_keys = 1`, RESTRICT blocked the probe delete. Future native-only changes need their own device run.
 - `expo-sqlite` does not set `PRAGMA foreign_keys`; `openConnection()` sets it explicitly on every connection. Never remove it or trust driver defaults (`node:sqlite` defaults ON, other frontends OFF).
 - Run tests with `npm test`, not `npx jest`, so the Node guard fires. The system shell defaults to Node 20.19.2: use `nvm use` (`.nvmrc` = 22) or put the Node 26.12.1 toolchain first on PATH.
+- Six merged branches remain on `origin` (`docs/contributing-guide`, `feat/db-schema`, `feat/balance-functions`, `feat/domain-validation`, `feat/first-run-setup`, `feat/movement-form`) plus four local worktrees in the scratch directory; deletion is pending a decision.
 - Define the initial default wallets and categories before implementing first-run setup.
 - CI and required PR checks are enabled on `main`; EAS release automation is tracked separately in issue #5.
 
@@ -55,4 +56,4 @@ Expo scaffold, README, PR CI, EAS project configuration, domain-model documentat
 
 ## Next step
 
-Start issue #8 (pure balance and totals functions, 17-case test plan in `docs/domain-model.md`) and issue #9 (validation and French formatting). Issue #5 still waits on a decision to trigger the first EAS release (`v0.1.0`).
+Decide the initial default wallets and categories list (needed by #12), then take on #12 (wallet and category customization sheets) and #13 (movement list grouped by day, integrating the #11 form). Issue #5 still waits on a decision to trigger the first EAS release (`v0.1.0`).
