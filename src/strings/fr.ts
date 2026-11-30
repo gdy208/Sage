@@ -46,4 +46,31 @@ export const frenchStrings = {
   formSubmitIncome: 'Enregistrer le revenu',
   formSubmitExpense: 'Enregistrer la dépense',
   formCancel: 'Annuler',
+  /**
+   * First-run wallet setup (issue #10): one French message for every state
+   * the application boot and the first-run screen render. Kept as a single
+   * contiguous block. `FirstRunTextCode` in `src/screens/firstRunLogic.ts`
+   * indexes these keys, so a missing message fails the type check.
+   */
+  firstRun: {
+    title: 'Bienvenue sur Sage',
+    subtitle: 'Créez vos portefeuilles pour commencer à suivre vos finances.',
+    loading: 'Ouverture de la base de données…',
+    databaseError: 'Impossible d’ouvrir la base de données locale. Redémarrez l’application.',
+    saveError: 'Enregistrement impossible. Réessayez.',
+    nameLabel: 'Nom du portefeuille',
+    namePlaceholder: 'Ex. Portefeuille principal',
+    emojiLabel: 'Emblème',
+    emojiPlaceholder: 'Ex. 💰',
+    openingAmountLabel: 'Solde de départ (FCFA)',
+    openingAmountPlaceholder: 'Ex. 25000',
+    addRow: 'Ajouter un portefeuille',
+    removeRow: 'Retirer',
+    submit: 'Commencer',
+    emptyList: 'Aucun portefeuille pour l’instant. Ajoutez-en au moins un pour continuer.',
+    noWallets: 'Ajoutez au moins un portefeuille pour continuer.',
+    emptyName: 'Saisissez un nom de portefeuille.',
+    emptyEmoji: 'Choisissez un emblème (emoji) pour ce portefeuille.',
+    emptyAmount: 'Saisissez un solde de départ, même 0.',
+  },
 } as const;
