@@ -68,14 +68,17 @@ async function tableColumns(target: SqlDriver, table: string): Promise<string[]>
 }
 
 describe('initialization', () => {
-  it('applies migration 001 once and records it in the schema ledger', async () => {
+  it('applies migrations 001 and 002 once and records them in the schema ledger', async () => {
     const applied = await initializeDatabase(driver, { appliedAt: APPLIED_AT });
-    expect(applied).toEqual([1]);
+    expect(applied).toEqual([1, 2]);
 
     const ledger = await driver.all<{ version: number; name: string; applied_at: string }>(
       'SELECT version, name, applied_at FROM schema_migrations;',
     );
-    expect(ledger).toEqual([{ version: 1, name: 'init', applied_at: APPLIED_AT }]);
+    expect(ledger).toEqual([
+      { version: 1, name: 'init', applied_at: APPLIED_AT },
+      { version: 2, name: 'seeds_ledger', applied_at: APPLIED_AT },
+    ]);
   });
 
   it('is repeatable: a second run applies nothing and does not fail', async () => {
@@ -86,7 +89,7 @@ describe('initialization', () => {
     expect(appliedAgain).toEqual([]);
 
     const ledger = await driver.all('SELECT version FROM schema_migrations;');
-    expect(ledger).toHaveLength(1);
+    expect(ledger).toHaveLength(2);
   });
 
   it('rolls a failed migration back and records nothing in the ledger', async () => {
@@ -149,6 +152,11 @@ describe('schema shape', () => {
     const columns = await tableColumns(driver, 'categories');
     expect(columns).toEqual(expect.arrayContaining(['type', 'archived_at']));
     expect(columns).not.toContain('kind');
+  });
+
+  it('creates the seeds ledger with name and applied_at', async () => {
+    const columns = await tableColumns(driver, 'seeds');
+    expect(columns).toEqual(['name', 'applied_at']);
   });
 
   it('gives movements type and updated_at columns', async () => {
