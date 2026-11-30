@@ -27,7 +27,7 @@ Define how Sage represents wallets, categories, opening balances, and income, ex
 
 ## 3. Domain entities
 
-IDs are opaque stable identifiers. Exact generation is an implementation choice.
+IDs are opaque stable identifiers generated with `randomUUID()` from `expo-crypto` (UUID v4, stored as `TEXT`).
 
 ### Wallet
 
@@ -38,7 +38,7 @@ interface Wallet {
   emoji: string;
   openingAmount: number; // FCFA integer >= 0
   openingDate: LocalDate; // wallet-specific local YYYY-MM-DD
-  archived: boolean;
+  archivedAt: Timestamp | null; // null = active; the boolean `archived` is derived code only
 }
 ```
 
@@ -47,18 +47,18 @@ Current balance is derived, not stored. `openingAmount` and `openingDate` are th
 ### Category
 
 ```ts
-type CategoryKind = 'income' | 'expense';
+type CategoryType = 'income' | 'expense';
 
 interface Category {
   id: CategoryId;
-  kind: CategoryKind;
+  type: CategoryType;
   name: string;
   emoji: string;
-  archived: boolean;
+  archivedAt: Timestamp | null; // null = active; the boolean `archived` is derived code only
 }
 ```
 
-A category's kind is immutable once referenced by a movement; its name and emoji remain editable. Transfers have no category.
+A category's type is immutable once referenced by a movement; its name and emoji remain editable. Transfers have no category.
 
 ### Movement
 
@@ -67,7 +67,8 @@ interface MovementBase {
   id: MovementId;
   amount: number; // positive integer FCFA
   date: LocalDate; // local YYYY-MM-DD, not after local today
-  createdAt: Timestamp; // timestamp for same-day ordering
+  createdAt: Timestamp; // UTC ISO-8601; timestamp for same-day ordering
+  updatedAt: Timestamp; // UTC ISO-8601; written by domain code on every edit
   note?: string;
 }
 
@@ -92,7 +93,7 @@ interface TransferMovement extends MovementBase {
 type Movement = IncomeMovement | ExpenseMovement | TransferMovement;
 ```
 
-`date` is a calendar date, not a UTC instant. `createdAt` provides ordering within a local day; timestamp representation and deterministic tie-breaking remain implementation details.
+`date` is a calendar date, not a UTC instant. `createdAt` provides ordering within a local day. Timestamps are UTC ISO-8601 strings (for example `2026-11-30T14:03:22.123Z`); same-time ties are broken by movement ID.
 
 ## 4. Invariants
 
@@ -115,7 +116,7 @@ type Movement = IncomeMovement | ExpenseMovement | TransferMovement;
 10. Transfer references two existing, distinct wallets and no category.
 11. Archived items remain addressable by existing movements and are included in history and statistics, but cannot be selected for new movements. Restoring an item makes it available again for new entries.
 12. A used wallet or category cannot be permanently deleted. Unused entities may be deleted. A pristine wallet's opening fields may be removed together with that wallet if it has no movements.
-13. A category's kind cannot change while any movement references it; name and emoji may change without rewriting historical movement identity.
+13. A category's type cannot change while any movement references it; name and emoji may change without rewriting historical movement identity.
 14. Editing opening amount is permitted. The proposed new amount must satisfy `>= 0`; before confirmation, calculate and show the effect on the wallet balance. The opening date is independently constrained by invariant 6.
 15. Archiving a wallet does not change its computed balance. If the current calculated balance is non-zero, warn before archiving.
 
@@ -141,7 +142,7 @@ name            TEXT NOT NULL
 emoji           TEXT NOT NULL
 opening_amount  INTEGER NOT NULL CHECK(typeof(opening_amount) = 'integer' AND opening_amount >= 0)
 opening_date    TEXT NOT NULL -- canonical local YYYY-MM-DD; validate real date in app/domain layer
-archived        INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0, 1))
+archived_at     TEXT -- NULL = active; UTC ISO-8601 timestamp when archived
 created_at      TEXT NOT NULL
 updated_at      TEXT NOT NULL
 ```
@@ -152,25 +153,26 @@ There is exactly one opening amount/date pair per wallet row. Do not create a mo
 
 ```text
 id          TEXT PRIMARY KEY
-kind        TEXT NOT NULL CHECK(kind IN ('income', 'expense'))
+type        TEXT NOT NULL CHECK(type IN ('income', 'expense'))
 name        TEXT NOT NULL
 emoji       TEXT NOT NULL
-archived    INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0, 1))
+archived_at TEXT -- NULL = active; UTC ISO-8601 timestamp when archived
 created_at  TEXT NOT NULL
 updated_at  TEXT NOT NULL
 ```
 
-Enforce category-kind immutability after first use in the domain/repository transaction (and add a database trigger only if it is maintainable and covered by migration tests). Renaming/re-emojiing preserves the category ID.
+Enforce category-type immutability after first use in the domain/repository transaction (and add a database trigger only if it is maintainable and covered by migration tests). Renaming/re-emojiing preserves the category ID.
 
 ### `movements`
 
 ```text
 id                    TEXT PRIMARY KEY
-kind                  TEXT NOT NULL CHECK(kind IN ('income', 'expense', 'transfer'))
+type                  TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer'))
 amount                INTEGER NOT NULL CHECK(typeof(amount) = 'integer' AND amount > 0)
 date                  TEXT NOT NULL -- local calendar YYYY-MM-DD
-created_at            TEXT NOT NULL -- timestamp; stable same-day sort key
-note                  TEXT
+created_at            TEXT NOT NULL -- UTC ISO-8601; stable same-day sort key
+updated_at            TEXT NOT NULL -- UTC ISO-8601; written by domain code on every edit
+note                  TEXT CHECK(note IS NULL OR length(note) <= 200)
 wallet_id             TEXT REFERENCES wallets(id) ON DELETE RESTRICT
 category_id           TEXT REFERENCES categories(id) ON DELETE RESTRICT
 source_wallet_id      TEXT REFERENCES wallets(id) ON DELETE RESTRICT
@@ -183,7 +185,7 @@ A row-shape `CHECK` should require:
 - expense: `wallet_id` and `category_id` are non-null; transfer wallet fields are null;
 - transfer: source and destination are non-null and distinct; `wallet_id` and `category_id` are null.
 
-The domain/repository layer must additionally verify category kind, local-date validity and “not future,” movement date against each affected wallet opening date, and safe-integer input. Archive changes must never cascade-delete movements. SQLite `CHECK`s do not validate actual Gregorian dates; use domain validation and optionally deterministic SQLite functions only if deployment support is verified.
+The domain/repository layer must additionally verify category type, local-date validity and “not future,” movement date against each affected wallet opening date — for a transfer, against **both** source and destination opening dates — and safe-integer input. Repositories expose only validated operations; there is no raw insert path for movements. Archive changes must never cascade-delete movements. SQLite `CHECK`s do not validate actual Gregorian dates; use domain validation and optionally deterministic SQLite functions only if deployment support is verified.
 
 Indexes to evaluate for issue #7: `(wallet_id, date)`, `(source_wallet_id, date)`, `(destination_wallet_id, date)`, `(category_id, date)`, and `(date, created_at)`. Add only those justified by actual query patterns.
 
@@ -236,15 +238,19 @@ Write tests against pure calculation functions, passing wallets, movements, and 
 16. Totals exclusions: opening amounts and transfers never change income/expense totals; income/expense movements do.
 17. Property-style conservation: for every valid transfer between known wallets, source delta + destination delta is zero.
 
-Separately, validation tests (issue #9) should prove that opening amounts allow zero but not negative/fractional values; movement amounts must be positive integers; local `YYYY-MM-DD` validation uses the injected device-local today; and movement dates before any affected wallet's opening date or after today are rejected.
+Separately, validation tests (issue #9) should prove that opening amounts allow zero but not negative/fractional values; movement amounts must be positive integers; local `YYYY-MM-DD` validation uses the injected device-local today; and movement dates before any affected wallet's opening date or after today are rejected. For transfers, prove the opening-date rule against **both** wallets — the source and the destination are each checked, not only the later of the two.
 
-## 8. Remaining implementation details to decide
+## 8. Settled implementation details
 
-- Whether to impose a product-level upper limit for integer FCFA amounts beyond JavaScript's safe-integer constraint.
-- Whether wallet/category names must be unique. Stable IDs permit duplicates; recommendation is to allow duplicate names.
-- Maximum note length and whether `created_at`/`updated_at` are needed for all entities beyond movements.
-- The exact timestamp representation and stable same-time tie-breaker; recommendation: UTC ISO-8601 timestamp plus movement ID.
-- Whether to audit opening amount corrections beyond the required pre-save confirmation.
+- No product-level amount cap beyond `Number.isSafeInteger`; the domain layer rejects unsafe integers and SQLite `INTEGER` holds 64 bits.
+- No `UNIQUE` constraint on wallet or category names; duplicate names are allowed. Duplicate warnings, if any, are a later UI concern.
+- Notes are limited to 200 characters, enforced in the domain layer and by a `CHECK`.
+- `created_at` and `updated_at` are stored on all three tables. Timestamps are UTC ISO-8601; `updated_at` is written by domain/repository code on every edit and covered by a unit test.
+- Same-time ordering ties are broken by movement ID.
+- Opening-amount corrections are not audited beyond the required pre-save confirmation.
+- IDs are `randomUUID()` values from `expo-crypto`.
+- Migrations are TypeScript modules exporting SQL strings (`migrations/001_init.ts`) plus a `schema_migrations` ledger table, one transaction per migration. `PRAGMA foreign_keys = ON` is set on every connection outside the migration transaction, with a test proving `RESTRICT` blocks deleting a wallet that has movements.
+- Migration tests run against `node:sqlite` behind a small driver interface (spike verified on Node 22.23.2 and 26.12.1 with Jest preset `jest-expo`). These tests do not exercise `expo-sqlite` itself, so one manual run on a device is required before closing issue #7. Fallbacks if `node:sqlite` is unavailable in Jest: `better-sqlite3`, then `sql.js`.
 
 ## 9. Out of scope and follow-ups
 
