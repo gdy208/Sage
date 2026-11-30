@@ -99,4 +99,52 @@ export const frenchStrings = {
       misc: 'Divers',
     },
   },
+  /**
+   * Wallet and category management (issue #12): one contiguous block covering
+   * the `ManageScreen`, the creation bottom sheets and their validation
+   * messages. `ManageIssueCode` in `src/screens/manageLogic.ts` indexes
+   * `nameEmpty`/`emojiEmpty`/`emojiNotSingle`, so a missing message fails the
+   * type check; amount and date codes fall back to `firstRun` and
+   * `validationErrors` instead of duplicating them. `{amount}` in
+   * `archiveWalletWarning` is replaced with `formatFcfa(balance)`.
+   */
+  manage: {
+    title: 'Gérer',
+    walletsSection: 'Portefeuilles',
+    categoriesSection: 'Catégories',
+    statusActive: 'Actif',
+    statusArchived: 'Archivé',
+    emptyWallets: 'Aucun portefeuille.',
+    emptyCategories: 'Aucune catégorie.',
+    typeLabel: 'Type',
+    typeIncome: 'Revenu',
+    typeExpense: 'Dépense',
+    nameLabel: 'Nom',
+    create: 'Créer',
+    createWallet: 'Nouveau portefeuille',
+    createCategory: 'Nouvelle catégorie',
+    rename: 'Renommer',
+    changeEmoji: 'Emblème',
+    archive: 'Archiver',
+    restore: 'Restaurer',
+    delete: 'Supprimer',
+    save: 'Enregistrer',
+    close: 'Fermer',
+    nameEmpty: 'Saisissez un nom.',
+    emojiEmpty: 'Choisissez un emblème (emoji).',
+    emojiNotSingle: 'Choisissez exactement un emblème (emoji).',
+    archiveWalletTitle: 'Archiver ce portefeuille ?',
+    archiveWalletWarning: 'Son solde est de {amount}. L’archivage ne modifie pas le solde.',
+    deleteWalletTitle: 'Supprimer ce portefeuille ?',
+    deleteCategoryTitle: 'Supprimer cette catégorie ?',
+    deleteConfirm: 'Cette action est définitive.',
+    deleteRefusedTitle: 'Suppression impossible',
+    walletDeleteRefused:
+      'Ce portefeuille est utilisé par des mouvements. Archivez-le plutôt que de le supprimer.',
+    categoryDeleteRefused:
+      'Cette catégorie est utilisée par des mouvements. Archivez-la plutôt que de la supprimer.',
+    errorTitle: 'Opération impossible',
+    actionError: 'L’opération a échoué. Réessayez.',
+    loadError: 'Impossible de charger les données.',
+  },
 } as const;
