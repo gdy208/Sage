@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo scaffold, README, PR CI, and EAS release configuration are merged on `main`. EAS release workflow still needs `EXPO_TOKEN` and verified production signing credentials before a real release. Issue #6's domain model, proposed SQLite shape, and pure balance-test plan are drafted on `docs/domain-model` from the user's confirmed rules; remaining low-level questions are listed in the document.
+Expo scaffold, README, PR CI, and EAS project configuration are merged on `main`. Release workflow is being narrowed to an Android-only APK for personal device installation. Issue #6's domain model, proposed SQLite shape, and balance-test plan are merged. No financial logic or SQLite database has been implemented.
 
 ## Confirmed product decisions
 
@@ -37,7 +37,7 @@ Expo scaffold, README, PR CI, and EAS release configuration are merged on `main`
 
 - Expo SDK 58 and the Expo-supported Node.js ranges are recorded in `package.json` (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`). Your Node 22.23.2 meets this requirement; this environment's shell used Node 26.12.1 to run checks.
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
-- EAS project `@gdy208/sage` is linked to app ID `3d40b224-f825-4d98-9f1a-3ac85f39278a`. Production releases require a GitHub `EXPO_TOKEN` secret and verified Android/iOS EAS signing credentials.
+- EAS project `@gdy208/sage` is linked to app ID `3d40b224-f825-4d98-9f1a-3ac85f39278a`. The release target is Android APK only; no iOS build or app-store submission is planned. The repository has the `EXPO_TOKEN` secret. Verify the rotated Android keystore before the first tagged release.
 - Define the SQLite schema and migration approach in the data-model task.
 - Define the initial default wallets and categories before implementing first-run setup.
 - CI and required PR checks are enabled on `main`; EAS release automation is tracked separately in issue #5.

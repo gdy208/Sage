@@ -68,9 +68,9 @@ Financial calculations will require pure-function unit tests before totals or ba
 
 ## CI and releases
 
-Pull requests targeting `main` and pushes to `main` run the GitHub Actions checks for type-checking, lint, tests, and Expo dependency compatibility. A `v*` version tag will trigger Android and iOS EAS builds, followed by a GitHub Release with links to both EAS build pages; it will not submit builds to app stores. See [`.github/workflows/release.yml`](./.github/workflows/release.yml) and [`eas.json`](./eas.json).
+Pull requests targeting `main` and pushes to `main` run GitHub Actions checks for type-checking, lint, tests, and Expo dependency compatibility. A `v*` tag will trigger an Android-only EAS APK build and attach the APK to a GitHub Release; it does not build iOS or submit to an app store. Install the attached APK on your Android device to use Sage. See [`.github/workflows/release.yml`](./.github/workflows/release.yml) and [`eas.json`](./eas.json).
 
-To enable tag releases, add an Expo access token as the GitHub Actions repository secret `EXPO_TOKEN`. Configure and verify remote signing credentials in EAS for both production platforms before creating a release tag. Never put Expo or store credentials in the repository.
+Before the first release, ensure the repository Actions secret `EXPO_TOKEN` is set and confirm the rotated Android keystore is configured in EAS. Do not share or commit signing credentials. The first release build has not yet been tested; EAS builds consume build quota, so create a version tag only when Sage is ready to build and install.
 
 ## Privacy
 
