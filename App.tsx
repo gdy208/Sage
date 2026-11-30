@@ -9,6 +9,7 @@ import { seedDefaultCategories } from './src/db/seedDefaultCategories';
 import type { Wallet } from './src/domain/balances';
 import { toIsoTimestamp } from './src/domain/time';
 import FirstRunScreen from './src/screens/FirstRunScreen';
+import HomeScreen from './src/screens/HomeScreen';
 import { isFirstRunRequired, toLocalDate } from './src/screens/firstRunLogic';
 import { frenchStrings } from './src/strings/fr';
 
@@ -61,11 +62,10 @@ export default function App() {
     );
   }
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{frenchStrings.appName}</Text>
-      <Text style={styles.message}>{frenchStrings.scaffoldMessage}</Text>
+    <>
+      <HomeScreen driver={state.driver} />
       <StatusBar style="auto" />
-    </View>
+    </>
   );
 }
 
