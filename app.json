@@ -16,6 +16,9 @@
         "projectId": "3d40b224-f825-4d98-9f1a-3ac85f39278a"
       }
     },
-    "owner": "gdy208"
+    "owner": "gdy208",
+    "plugins": [
+      "expo-sqlite"
+    ]
   }
 }

@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo scaffold, README, PR CI, EAS project configuration, and domain-model documentation are merged on `main`. Android-only APK release changes are under review in PR #29; no release tag or EAS build has been run. Issue #5 remains open pending review and a real release test. No financial logic or SQLite database has been implemented.
+Expo scaffold, README, PR CI, EAS project configuration, domain-model documentation, and the Android APK release switch (PR #29) are merged on `main`; no release tag or EAS build has been run, and issue #5 stays open pending a real release test. The SQLite schema, connection helper, migration runner, driver interface, and the first wallet repository are implemented on `feat/db-schema` (one `docs(db)` commit plus one `feat(db)` commit, 31 passing tests). No balance/totals calculation functions and no movement entry code exist yet.
 
 ## Confirmed product decisions
 
@@ -32,13 +32,19 @@ Expo scaffold, README, PR CI, EAS project configuration, and domain-model docume
 - Initialized repository documentation and ignore rules.
 - Added project contribution and agent guidelines.
 - Created the public GitHub repository, milestone plan, issues, and project board.
+- Settled the schema decisions in `docs/domain-model.md` (`type` columns, `archived_at` timestamps, UTC ISO-8601 stamps, migration mechanics) and committed them separately as `docs(db)`.
+- Added the initial SQLite schema (`migrations/001_init.ts`), `openConnection()`, the migration runner with its `schema_migrations` ledger, the `SqlDriver` interface with expo-sqlite and node:sqlite adapters, and `updateWallet()`.
+- Covered the schema with 30 unit tests: repeatable initialization, rollback on failure, schema shape with forbidden columns absent, every `CHECK` plus the DDL text itself, the exact index list, and `updated_at` stamping on edits.
+- Pinned Node with `.nvmrc` (22) and a `pretest` guard that fails clearly below Node 22.13.
 
 ## Blocked or open decisions
 
 - Expo SDK 58 and the Expo-supported Node.js ranges are recorded in `package.json` (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`). Your Node 22.23.2 meets this requirement; this environment's shell used Node 26.12.1 to run checks.
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
 - EAS project `@gdy208/sage` is linked to app ID `3d40b224-f825-4d98-9f1a-3ac85f39278a`. The release target is Android APK only; no iOS build or app-store submission is planned. The repository has the `EXPO_TOKEN` secret. Verify the rotated Android keystore before the first tagged release.
-- Define the SQLite schema and migration approach in the data-model task.
+- Jest runs migrations through `node:sqlite` and never exercises `expo-sqlite`. The issue #7 device run is done (2026-11-30, Android 34 emulator + Expo Go 58.0.6, KVM): tables created, ledger `1 init`, second open replayed nothing, `foreign_keys = 1`, RESTRICT blocked the probe delete. Future native-only changes need their own device run.
+- `expo-sqlite` does not set `PRAGMA foreign_keys`; `openConnection()` sets it explicitly on every connection. Never remove it or trust driver defaults (`node:sqlite` defaults ON, other frontends OFF).
+- Run tests with `npm test`, not `npx jest`, so the Node guard fires. The system shell defaults to Node 20.19.2: use `nvm use` (`.nvmrc` = 22) or put the Node 26.12.1 toolchain first on PATH.
 - Define the initial default wallets and categories before implementing first-run setup.
 - CI and required PR checks are enabled on `main`; EAS release automation is tracked separately in issue #5.
 
@@ -49,4 +55,4 @@ Expo scaffold, README, PR CI, EAS project configuration, and domain-model docume
 
 ## Next step
 
-Review the domain model, proposed SQLite shape, and balance-test plan in `docs/domain-model.md`; then resolve its remaining low-level implementation details before starting issues #7–#9.
+PR #30 is open with CI green and the device run is complete: review and merge it, close issue #7, then start issue #8 (pure balance and totals functions) and issue #9 (validation and French formatting).
