@@ -99,4 +99,17 @@ export const frenchStrings = {
       misc: 'Divers',
     },
   },
+  /**
+   * Home movement list (issue #13): one contiguous block for the list
+   * screen — boot states, French movement type labels and the transfer
+   * route arrow. Day headers come from `formatFrenchDate`, not from these
+   * keys; `scaffoldMessage` above stays because `scaffold.test` asserts it.
+   */
+  homeLoading: 'Chargement des mouvements…',
+  homeLoadError: 'Impossible de charger les mouvements. Réessayez.',
+  homeEmpty: 'Aucun mouvement…',
+  homeTypeIncome: 'Revenu',
+  homeTypeExpense: 'Dépense',
+  homeTypeTransfer: 'Transfert',
+  homeTransferArrow: '→',
 } as const;
