@@ -2,7 +2,7 @@
 
 ## Current status
 
-Expo SDK 58 scaffold, README, and PR CI are merged on `main`. EAS project `@gdy208/sage` is linked and its production build configuration plus version-tag workflow are prepared on `chore/eas-release-automation`. First release remains blocked on GitHub `EXPO_TOKEN` and verified remote signing credentials for Android and iOS. No financial features or local database have been implemented.
+Expo scaffold, README, PR CI, and EAS release configuration are merged on `main`. EAS release workflow still needs `EXPO_TOKEN` and verified production signing credentials before a real release. Issue #6's domain model, proposed SQLite shape, and pure balance-test plan are drafted on `docs/domain-model` from the user's confirmed rules; remaining low-level questions are listed in the document.
 
 ## Confirmed product decisions
 
@@ -49,4 +49,4 @@ Expo SDK 58 scaffold, README, and PR CI are merged on `main`. EAS project `@gdy2
 
 ## Next step
 
-Review the EAS project configuration and tag-release workflow. Add `EXPO_TOKEN` only as a GitHub Actions secret and configure EAS signing credentials before testing a real release tag.
+Review the domain model, proposed SQLite shape, and balance-test plan in `docs/domain-model.md`; then resolve its remaining low-level implementation details before starting issues #7–#9.
