@@ -42,7 +42,7 @@ Expo scaffold, README, PR CI, EAS project configuration, domain-model documentat
 - Expo SDK 58 and the Expo-supported Node.js ranges are recorded in `package.json` (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`). Your Node 22.23.2 meets this requirement; this environment's shell used Node 26.12.1 to run checks.
 - Expo Doctor's remote schema check could not complete because `exp.host` timed out from this environment; local config validation, dependency compatibility, and Metro bundle compilation succeeded.
 - EAS project `@gdy208/sage` is linked to app ID `3d40b224-f825-4d98-9f1a-3ac85f39278a`. The release target is Android APK only; no iOS build or app-store submission is planned. The repository has the `EXPO_TOKEN` secret. Verify the rotated Android keystore before the first tagged release.
-- The Jest suite runs migrations through `node:sqlite` and never exercises `expo-sqlite`; run `openAppDatabase()` once on a device or emulator before closing issue #7.
+- Jest runs migrations through `node:sqlite` and never exercises `expo-sqlite`. The issue #7 device run is done (2026-11-30, Android 34 emulator + Expo Go 58.0.6, KVM): tables created, ledger `1 init`, second open replayed nothing, `foreign_keys = 1`, RESTRICT blocked the probe delete. Future native-only changes need their own device run.
 - `expo-sqlite` does not set `PRAGMA foreign_keys`; `openConnection()` sets it explicitly on every connection. Never remove it or trust driver defaults (`node:sqlite` defaults ON, other frontends OFF).
 - Run tests with `npm test`, not `npx jest`, so the Node guard fires. The system shell defaults to Node 20.19.2: use `nvm use` (`.nvmrc` = 22) or put the Node 26.12.1 toolchain first on PATH.
 - Define the initial default wallets and categories before implementing first-run setup.
@@ -55,4 +55,4 @@ Expo scaffold, README, PR CI, EAS project configuration, domain-model documentat
 
 ## Next step
 
-Open a PR for `feat/db-schema`; before merging and closing issue #7, run `openAppDatabase()` once on a device or emulator. Then start issue #8 (pure balance and totals functions) and issue #9 (validation and French formatting).
+PR #30 is open with CI green and the device run is complete: review and merge it, close issue #7, then start issue #8 (pure balance and totals functions) and issue #9 (validation and French formatting).
