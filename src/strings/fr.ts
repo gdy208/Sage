@@ -77,4 +77,26 @@ export const frenchStrings = {
     openingDateLabel: 'Date d’ouverture',
     openingDatePlaceholder: 'AAAA-MM-JJ',
   },
+  /**
+   * Default category names seeded on first launch (issue #37). One
+   * contiguous block, added after the existing blocks. The seeding code in
+   * `src/db/seedDefaultCategories.ts` maps these stable keys to category
+   * rows; French never appears in SQL or seed logic. `Divers` exists in
+   * both kinds, so names are deliberately not unique across kinds.
+   */
+  defaultCategories: {
+    expense: {
+      food: 'Alimentation',
+      transport: 'Transport',
+      housing: 'Logement',
+      fees: 'Frais',
+      misc: 'Divers',
+    },
+    income: {
+      salary: 'Salaire',
+      freelance: 'Freelance',
+      reimbursement: 'Remboursement',
+      misc: 'Divers',
+    },
+  },
 } as const;

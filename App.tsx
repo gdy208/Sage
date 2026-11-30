@@ -5,7 +5,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { SqlDriver } from './src/db/driver';
 import { listWallets } from './src/db/repositories/wallets';
 import { openAppDatabase } from './src/db/openAppDatabase';
+import { seedDefaultCategories } from './src/db/seedDefaultCategories';
 import type { Wallet } from './src/domain/balances';
+import { toIsoTimestamp } from './src/domain/time';
 import FirstRunScreen from './src/screens/FirstRunScreen';
 import { isFirstRunRequired, toLocalDate } from './src/screens/firstRunLogic';
 import { frenchStrings } from './src/strings/fr';
@@ -24,6 +26,7 @@ export default function App() {
     const open = async (): Promise<void> => {
       try {
         const driver = await openAppDatabase();
+        await seedDefaultCategories(driver, toIsoTimestamp(new Date()));
         const wallets = await listWallets(driver);
         if (active) {
           setState({ status: 'ready', driver, wallets });
