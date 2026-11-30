@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import type { SqlDriver } from '../db/driver';
 import {
   listMovements,
+  toDomainMovement,
   type MovementListRow,
   type MovementType,
 } from '../db/repositories/movements';
 import { formatFcfa, formatFrenchDate } from '../domain/format';
 import type { LocalDate } from '../domain/validation';
 import { frenchStrings } from '../strings/fr';
+import { toLocalDate } from './firstRunLogic';
 import { groupMovementsByDay } from './homeLogic';
+import ManageScreen from './ManageScreen';
 
 export interface HomeScreenProps {
   readonly driver: SqlDriver;
@@ -27,6 +30,9 @@ type HomeState =
   | { readonly status: 'loading' }
   | { readonly status: 'error' }
   | { readonly status: 'ready'; readonly rows: readonly MovementListRow[] };
+
+/** Which top-level view is on screen: the movement list, or the manage screen. */
+type HomeView = 'list' | 'manage';
 
 /** French movement type labels, keyed by the stored type (issue #13). */
 const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
@@ -80,14 +86,23 @@ function MovementRow({ row }: { readonly row: MovementListRow }) {
 }
 
 /**
- * Home movement list (issue #13): persisted movements grouped by local
- * calendar day with a French day header (`formatFrenchDate`), each row
- * showing type, signed amount, category or wallet route, wallet and an
- * optional note. Loading and empty states are French; transfers render
- * straight from the joined data layer, with no editing UI of their own.
+ * Home movement list (issue #13) wired to the management screen (issue #12):
+ * movements grouped by local calendar day with French day headers
+ * (`formatFrenchDate`), each row showing type, signed amount, category or
+ * wallet route, wallet and an optional note.
+ *
+ * Navigation is deliberately minimal (no navigation library): a `Gérer`
+ * button in the top bar opens `ManageScreen` under a wrapper header whose
+ * `Fermer` button closes it. Closing bumps a reload token, so the list
+ * re-reads the repository and renamed wallet or category names appear
+ * immediately. Loading and empty states are French; transfers render
+ * straight from the joined data layer.
  */
 export default function HomeScreen({ driver }: HomeScreenProps) {
   const [state, setState] = useState<HomeState>({ status: 'loading' });
+  const [view, setView] = useState<HomeView>('list');
+  /** Bumped when the manage screen closes: rows reload under it. */
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -107,7 +122,12 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
     return () => {
       active = false;
     };
-  }, [driver]);
+  }, [driver, reloadToken]);
+
+  function closeManage(): void {
+    setView('list');
+    setReloadToken((token) => token + 1);
+  }
 
   if (state.status === 'loading') {
     return <StateScreen message={frenchStrings.homeLoading} />;
@@ -116,23 +136,62 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
     return <StateScreen message={frenchStrings.homeLoadError} />;
   }
 
+  if (view === 'manage') {
+    // Presentation reads the clock here (the same pattern App uses for the
+    // first-run screen) and maps the already-loaded rows to domain movements
+    // so the manage screen can compute archive warnings (§6).
+    return (
+      <View style={styles.container}>
+        <View style={styles.topBar}>
+          <Text style={styles.topTitle}>{frenchStrings.manage.title}</Text>
+          <Pressable
+            onPress={closeManage}
+            style={styles.manageButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.manageLabel}>{frenchStrings.manage.close}</Text>
+          </Pressable>
+        </View>
+        <View style={styles.manageBody}>
+          <ManageScreen
+            driver={driver}
+            today={toLocalDate(new Date())}
+            movements={state.rows.map(toDomainMovement)}
+          />
+        </View>
+      </View>
+    );
+  }
+
   const sections: DaySection[] = groupMovementsByDay(state.rows).map((group) => ({
     day: group.day,
     data: group.movements,
   }));
 
   return (
-    <SectionList<MovementListRow, DaySection>
-      style={styles.list}
-      contentContainerStyle={sections.length === 0 ? styles.emptyList : undefined}
-      sections={sections}
-      keyExtractor={(item) => item.id}
-      renderSectionHeader={({ section }) => (
-        <Text style={styles.dayHeader}>{formatFrenchDate(section.day)}</Text>
-      )}
-      renderItem={({ item }) => <MovementRow row={item} />}
-      ListEmptyComponent={<Text style={styles.empty}>{frenchStrings.homeEmpty}</Text>}
-    />
+    <View style={styles.container}>
+      <View style={styles.topBar}>
+        <Text style={styles.topTitle}>{frenchStrings.appName}</Text>
+        <Pressable
+          onPress={() => setView('manage')}
+          style={styles.manageButton}
+          accessibilityRole="button"
+        >
+          <Text style={styles.manageLabel}>{frenchStrings.manage.title}</Text>
+        </Pressable>
+      </View>
+      <SectionList<MovementListRow, DaySection>
+        style={styles.list}
+        contentContainerStyle={sections.length === 0 ? styles.emptyList : undefined}
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.dayHeader}>{formatFrenchDate(section.day)}</Text>
+        )}
+        renderItem={({ item }) => <MovementRow row={item} />}
+        ListEmptyComponent={<Text style={styles.empty}>{frenchStrings.homeEmpty}</Text>}
+      />
+    </View>
   );
 }
 
@@ -146,6 +205,40 @@ function StateScreen({ message }: { readonly message: string }) {
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  topTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#20693b',
+  },
+  manageButton: {
+    borderWidth: 1,
+    borderColor: '#20693b',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: '#f2f7f4',
+  },
+  manageLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#20693b',
+  },
+  manageBody: {
+    flex: 1,
+  },
   list: {
     flex: 1,
     backgroundColor: '#fff',

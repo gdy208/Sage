@@ -1,3 +1,4 @@
+import type { Movement } from '../../domain/balances';
 import type { CategoryType, LocalDate } from '../../domain/validation';
 import type { Timestamp } from '../../domain/time';
 import type { SqlDriver } from '../driver';
@@ -130,4 +131,37 @@ export async function listMovements(driver: SqlDriver): Promise<MovementListRow[
      ORDER BY m.date DESC, m.created_at DESC, m.id DESC;`,
   );
   return records.map(toMovementListRow);
+}
+
+/**
+ * Map one joined list row back to the domain {@link Movement} union, so the
+ * management screen can hand rows to `computeBalance` (§6) without a second
+ * query. Schema `CHECK`s guarantee the ids exist for the row's type; a row
+ * that violates that invariant is a programming error and throws rather than
+ * fabricating a movement.
+ */
+export function toDomainMovement(row: MovementListRow): Movement {
+  const base = {
+    id: row.id,
+    amount: row.amount,
+    date: row.date,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    note: row.note ?? undefined,
+  };
+  if (row.type === 'transfer') {
+    if (row.sourceWalletId === null || row.destinationWalletId === null) {
+      throw new Error(`toDomainMovement: transfer "${row.id}" is missing wallet ids`);
+    }
+    return {
+      ...base,
+      type: 'transfer',
+      sourceWalletId: row.sourceWalletId,
+      destinationWalletId: row.destinationWalletId,
+    };
+  }
+  if (row.walletId === null || row.categoryId === null) {
+    throw new Error(`toDomainMovement: ${row.type} "${row.id}" is missing wallet or category id`);
+  }
+  return { ...base, type: row.type, walletId: row.walletId, categoryId: row.categoryId };
 }
