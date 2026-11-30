@@ -7,7 +7,7 @@ import { listWallets } from './src/db/repositories/wallets';
 import { openAppDatabase } from './src/db/openAppDatabase';
 import type { Wallet } from './src/domain/balances';
 import FirstRunScreen from './src/screens/FirstRunScreen';
-import { toLocalDate } from './src/screens/firstRunLogic';
+import { isFirstRunRequired, toLocalDate } from './src/screens/firstRunLogic';
 import { frenchStrings } from './src/strings/fr';
 
 /** Boot state: one database open, then either first run or the home screen. */
@@ -46,7 +46,9 @@ export default function App() {
   if (state.status === 'error') {
     return <StatusScreen message={frenchStrings.firstRun.databaseError} />;
   }
-  if (state.wallets.length === 0) {
+  // First run only when NO wallet exists — archived rows count as existing
+  // wallets, so `listWallets` (which returns every row) drives the check.
+  if (isFirstRunRequired(state.wallets)) {
     return (
       <FirstRunScreen
         driver={state.driver}
