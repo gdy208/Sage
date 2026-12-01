@@ -181,4 +181,23 @@ export const frenchStrings = {
     loading: 'Chargement des mouvements…',
     loadError: 'Impossible de charger les mouvements. Réessayez.',
   },
+  /**
+   * Movement editing and deletion (issue #14): one contiguous `edit` block
+   * appended at the end of the strings object. The edit sheet reuses the
+   * `form*` labels, the `homeType*` type labels and the `validationErrors`
+   * messages instead of duplicating them; `{name}` in `keptArchivedRef` is
+   * replaced with the archived item's name.
+   */
+  edit: {
+    titleIncome: 'Modifier le revenu',
+    titleExpense: 'Modifier la dépense',
+    titleTransfer: 'Modifier le transfert',
+    sourceWalletLabel: 'Portefeuille source',
+    destinationWalletLabel: 'Portefeuille de destination',
+    keptArchivedRef: 'Valeur archivée conservée : {name}',
+    deleteAction: 'Supprimer',
+    deleteTitle: 'Supprimer ce mouvement ?',
+    deleteMessage:
+      'Le mouvement sera supprimé définitivement. Cette action est irréversible et ne peut pas être annulée.',
+  },
 } as const;
