@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
+import MovementEditSheet from '../components/sheets/MovementEditSheet';
 import type { SqlDriver } from '../db/driver';
+import { listCategories, type Category } from '../db/repositories/categories';
 import {
+  deleteMovement,
   listMovements,
+  MovementValidationError,
   toDomainMovement,
+  updateMovement,
   type MovementListRow,
   type MovementType,
 } from '../db/repositories/movements';
+import { listWallets } from '../db/repositories/wallets';
+import type { Wallet } from '../domain/balances';
 import { formatFcfa, formatFrenchDate } from '../domain/format';
+import type { MovementEdit } from '../domain/movementEdit';
+import { toIsoTimestamp } from '../domain/time';
 import type { LocalDate } from '../domain/validation';
 import { frenchStrings } from '../strings/fr';
 import { toLocalDate } from './firstRunLogic';
@@ -69,11 +78,28 @@ function contextText(row: MovementListRow): string {
   return row.categoryName ?? '';
 }
 
-/** One movement row: type + signed amount, context, wallet, optional note. */
-function MovementRow({ row }: { readonly row: MovementListRow }) {
+/**
+ * One movement row (issue #14 row actions): tapping the row opens the edit
+ * sheet, the trailing `Supprimer` button asks for the French confirmation.
+ * The inner `Pressable` claims the touch, so the delete action never also
+ * triggers the row press.
+ */
+function MovementRow({
+  row,
+  onEdit,
+  onDelete,
+}: {
+  readonly row: MovementListRow;
+  readonly onEdit: (row: MovementListRow) => void;
+  readonly onDelete: (row: MovementListRow) => void;
+}) {
   const note = row.note === null || row.note === '' ? null : row.note;
   return (
-    <View style={styles.row}>
+    <Pressable
+      onPress={() => onEdit(row)}
+      accessibilityRole="button"
+      style={styles.row}
+    >
       <View style={styles.rowHeader}>
         <Text style={styles.type}>{TYPE_LABELS[row.type]}</Text>
         <Text style={styles.amount}>{signedAmount(row)}</Text>
@@ -81,21 +107,31 @@ function MovementRow({ row }: { readonly row: MovementListRow }) {
       <Text style={styles.context}>{contextText(row)}</Text>
       {row.walletName !== null && <Text style={styles.wallet}>{row.walletName}</Text>}
       {note !== null && <Text style={styles.note}>{note}</Text>}
-    </View>
+      <Pressable
+        onPress={() => onDelete(row)}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={styles.rowDelete}
+      >
+        <Text style={styles.rowDeleteLabel}>{frenchStrings.edit.deleteAction}</Text>
+      </Pressable>
+    </Pressable>
   );
 }
 
 /**
- * Home movement list (issue #13) wired to the management screen (issue #12):
- * movements grouped by local calendar day with French day headers
- * (`formatFrenchDate`), each row showing type, signed amount, category or
- * wallet route, wallet and an optional note.
+ * Home movement list (issue #13) wired to the management screen (issue #12)
+ * and to row editing/deletion (issue #14): movements grouped by local
+ * calendar day with French day headers (`formatFrenchDate`), each row
+ * showing type, signed amount, category or wallet route, wallet and an
+ * optional note.
  *
  * Navigation is deliberately minimal (no navigation library): a `Gérer`
  * button in the top bar opens `ManageScreen` under a wrapper header whose
  * `Fermer` button closes it. Closing bumps a reload token, so the list
  * re-reads the repository and renamed wallet or category names appear
- * immediately. Loading and empty states are French; transfers render
+ * immediately. The same reload token refreshes the list after a movement is
+ * edited or deleted; loading and empty states are French; transfers render
  * straight from the joined data layer.
  */
 export default function HomeScreen({ driver }: HomeScreenProps) {
@@ -103,6 +139,15 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
   const [view, setView] = useState<HomeView>('list');
   /** Bumped when the manage screen closes: rows reload under it. */
   const [reloadToken, setReloadToken] = useState(0);
+  /**
+   * Movement the edit sheet is open for, with the picker data it needs
+   * (issue #14): loaded when a row is pressed, cleared on close/save.
+   */
+  const [editSession, setEditSession] = useState<{
+    readonly row: MovementListRow;
+    readonly wallets: readonly Wallet[];
+    readonly categories: readonly Category[];
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +171,72 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
 
   function closeManage(): void {
     setView('list');
+    setReloadToken((token) => token + 1);
+  }
+
+  /* ---------------- row actions: edit / delete (issue #14) ---------------- */
+
+  /** Open the edit sheet: the pickers load first so the session is complete. */
+  async function openEdit(row: MovementListRow): Promise<void> {
+    try {
+      const [wallets, categories] = await Promise.all([
+        listWallets(driver),
+        listCategories(driver),
+      ]);
+      setEditSession({ row, wallets, categories });
+    } catch {
+      Alert.alert(frenchStrings.manage.errorTitle, frenchStrings.manage.actionError);
+    }
+  }
+
+  /** Validate through the repository, close the sheet and reload the list. */
+  async function saveEdit(edit: MovementEdit): Promise<void> {
+    const session = editSession;
+    if (session === null) {
+      return;
+    }
+    try {
+      // Presentation reads the clock here, the same pattern ManageScreen
+      // uses: validation receives today explicitly, the stamp is injected.
+      await updateMovement(
+        driver,
+        session.row.id,
+        edit,
+        toLocalDate(new Date()),
+        toIsoTimestamp(new Date()),
+      );
+    } catch (error) {
+      Alert.alert(
+        frenchStrings.manage.errorTitle,
+        error instanceof MovementValidationError
+          ? frenchStrings.validationErrors[error.code]
+          : frenchStrings.manage.actionError,
+      );
+      return;
+    }
+    setEditSession(null);
+    setReloadToken((token) => token + 1);
+  }
+
+  /** French confirmation first (issue #14), then the hard delete. */
+  function confirmDeleteMovement(row: MovementListRow): void {
+    Alert.alert(frenchStrings.edit.deleteTitle, frenchStrings.edit.deleteMessage, [
+      { text: frenchStrings.formCancel, style: 'cancel' },
+      {
+        text: frenchStrings.edit.deleteAction,
+        style: 'destructive',
+        onPress: () => void deleteMovementRow(row),
+      },
+    ]);
+  }
+
+  async function deleteMovementRow(row: MovementListRow): Promise<void> {
+    try {
+      await deleteMovement(driver, row.id);
+    } catch {
+      Alert.alert(frenchStrings.manage.errorTitle, frenchStrings.manage.actionError);
+      return;
+    }
     setReloadToken((token) => token + 1);
   }
 
@@ -188,9 +299,27 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
         renderSectionHeader={({ section }) => (
           <Text style={styles.dayHeader}>{formatFrenchDate(section.day)}</Text>
         )}
-        renderItem={({ item }) => <MovementRow row={item} />}
+        renderItem={({ item }) => (
+          <MovementRow
+            row={item}
+            onEdit={(row) => void openEdit(row)}
+            onDelete={confirmDeleteMovement}
+          />
+        )}
         ListEmptyComponent={<Text style={styles.empty}>{frenchStrings.homeEmpty}</Text>}
       />
+      {/* Mounts on every opening, so its draft initializers are the reset. */}
+      {editSession !== null && (
+        <MovementEditSheet
+          visible
+          movement={editSession.row}
+          wallets={editSession.wallets}
+          categories={editSession.categories}
+          today={toLocalDate(new Date())}
+          onClose={() => setEditSession(null)}
+          onSave={(edit) => void saveEdit(edit)}
+        />
+      )}
     </View>
   );
 }
@@ -291,6 +420,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#777',
     fontStyle: 'italic',
+  },
+  rowDelete: {
+    alignSelf: 'flex-end',
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: '#b00020',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: '#fdf2f4',
+  },
+  rowDeleteLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#b00020',
   },
   empty: {
     fontSize: 16,

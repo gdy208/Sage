@@ -1,7 +1,20 @@
 import type { Movement } from '../../domain/balances';
-import type { CategoryType, LocalDate } from '../../domain/validation';
+import {
+  buildEditWorld,
+  movementInputFromEdit,
+  type EditableMovement,
+  type MovementEdit,
+} from '../../domain/movementEdit';
 import type { Timestamp } from '../../domain/time';
-import type { SqlDriver } from '../driver';
+import {
+  validateMovement,
+  type CategoryType,
+  type LocalDate,
+  type ValidationErrorCode,
+} from '../../domain/validation';
+import type { SqlDriver, SqlParams } from '../driver';
+import { listCategories } from './categories';
+import { listWallets } from './wallets';
 
 /**
  * Read model for the day-grouped home list (issue #13). The repository is
@@ -164,4 +177,153 @@ export function toDomainMovement(row: MovementListRow): Movement {
     throw new Error(`toDomainMovement: ${row.type} "${row.id}" is missing wallet or category id`);
   }
   return { ...base, type: row.type, walletId: row.walletId, categoryId: row.categoryId };
+}
+
+/**
+ * Raised when an edit fails domain validation. It carries the machine
+ * readable {@link ValidationErrorCode} only; the presentation layer maps
+ * the code to French through `frenchStrings.validationErrors`, keeping the
+ * repository language-free (same pattern as `WalletValidationError`).
+ */
+export class MovementValidationError extends Error {
+  readonly code: ValidationErrorCode;
+
+  constructor(code: ValidationErrorCode) {
+    super(`movement repository: validation failed: ${code}`);
+    this.name = 'MovementValidationError';
+    this.code = code;
+  }
+}
+
+/** One movement row in database column order (SQL identifiers, never camelCase). */
+interface MovementEditRecord {
+  readonly id: string;
+  readonly type: MovementType;
+  readonly amount: number;
+  readonly date: string;
+  readonly note: string | null;
+  readonly wallet_id: string | null;
+  readonly category_id: string | null;
+  readonly source_wallet_id: string | null;
+  readonly destination_wallet_id: string | null;
+}
+
+/** Map the stored row to the camelCase shape the edit domain consumes. */
+function toEditableMovement(record: MovementEditRecord): EditableMovement {
+  return {
+    type: record.type,
+    amount: record.amount,
+    date: record.date,
+    note: record.note ?? null,
+    walletId: record.wallet_id ?? null,
+    categoryId: record.category_id ?? null,
+    sourceWalletId: record.source_wallet_id ?? null,
+    destinationWalletId: record.destination_wallet_id ?? null,
+  };
+}
+
+/**
+ * Apply one movement edit (issue #14). A validated operation only — the
+ * repository never exposes raw SQL (§3, §4.2).
+ *
+ * The stored row decides everything the payload may not: its `type` is read
+ * from the database and never written back (the type is immutable on
+ * edit), and `created_at` is not part of the UPDATE, so only `updated_at`
+ * moves to the injected `updatedAt`. Validation runs first, through the
+ * same `validateMovement` creation uses — amount rules, no future date
+ * against the injected `today`, and both opening dates of a transfer
+ * (§4.4) — with a world built from `listWallets`/`listCategories` where a
+ * reference the edit does not change keeps its archived item addressable
+ * (§4.11) while a newly selected archived item fails with
+ * `wallet_archived`/`category_archived`.
+ *
+ * @throws {MovementValidationError} when domain validation fails;
+ *   a plain `Error` when no movement matches `movementId`, when the payload
+ *   shape does not match the stored type, or when the update does not
+ *   affect exactly one row.
+ */
+export async function updateMovement(
+  driver: SqlDriver,
+  movementId: string,
+  edit: MovementEdit,
+  today: LocalDate,
+  updatedAt: Timestamp,
+): Promise<void> {
+  const record = await driver.get<MovementEditRecord>(
+    `SELECT
+       id, type, amount, date, note, wallet_id, category_id,
+       source_wallet_id, destination_wallet_id
+     FROM movements
+     WHERE id = ?;`,
+    [movementId],
+  );
+  if (record === undefined) {
+    throw new Error(`updateMovement: movement not found: ${movementId}`);
+  }
+  const stored = toEditableMovement(record);
+  // The type comes from the row, never from the payload: an edit can never
+  // change it, and a payload shaped for another type refuses outright.
+  const movement = movementInputFromEdit(stored.type, edit);
+  const [wallets, categories] = await Promise.all([listWallets(driver), listCategories(driver)]);
+  const world = buildEditWorld(wallets, categories, stored, movement);
+  const validation = validateMovement(movement, world, today);
+  if (!validation.ok) {
+    throw new MovementValidationError(validation.code);
+  }
+
+  const params: SqlParams =
+    movement.type === 'transfer'
+      ? [
+          movement.amount,
+          movement.date,
+          edit.note,
+          movement.sourceWalletId,
+          movement.destinationWalletId,
+          updatedAt,
+          movementId,
+        ]
+      : [
+          movement.amount,
+          movement.date,
+          edit.note,
+          movement.walletId,
+          movement.categoryId,
+          updatedAt,
+          movementId,
+        ];
+  const result =
+    movement.type === 'transfer'
+      ? await driver.run(
+          'UPDATE movements SET amount = ?, date = ?, note = ?, source_wallet_id = ?, destination_wallet_id = ?, updated_at = ? WHERE id = ?;',
+          params,
+        )
+      : await driver.run(
+          'UPDATE movements SET amount = ?, date = ?, note = ?, wallet_id = ?, category_id = ?, updated_at = ? WHERE id = ?;',
+          params,
+        );
+  if (result.changes !== 1) {
+    throw new Error(`updateMovement: update failed for movement: ${movementId}`);
+  }
+}
+
+/**
+ * Permanently delete one movement (issue #14): a hard delete — the row is
+ * removed, no undo exists, and only that row is touched; unrelated
+ * movements keep their ids and timestamps because the statement filters on
+ * the primary key.
+ *
+ * @throws a plain `Error` when no movement matches `movementId`, or when
+ *   the delete does not affect exactly one row.
+ */
+export async function deleteMovement(driver: SqlDriver, movementId: string): Promise<void> {
+  const current = await driver.get<{ id: string }>('SELECT id FROM movements WHERE id = ?;', [
+    movementId,
+  ]);
+  if (current === undefined) {
+    throw new Error(`deleteMovement: movement not found: ${movementId}`);
+  }
+  const result = await driver.run('DELETE FROM movements WHERE id = ?;', [movementId]);
+  if (result.changes !== 1) {
+    throw new Error(`deleteMovement: delete failed for movement: ${movementId}`);
+  }
 }
