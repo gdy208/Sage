@@ -160,4 +160,25 @@ export const frenchStrings = {
   homeTypeExpense: 'Dépense',
   homeTypeTransfer: 'Transfert',
   homeTransferArrow: '→',
+  /**
+   * Monthly totals and balance summary (issue #15): one contiguous block at
+   * the end of the file — month switcher labels, the three total rows, the
+   * French empty state and the boot states. `balanceLabel` is deliberately
+   * « Solde du mois » (revenus − dépenses of the selected month, §6) and
+   * never « Solde du portefeuille », so the monthly figure cannot be
+   * confused with a computed wallet balance (issue #16); the exact wording
+   * is asserted in `__tests__/monthly-summary-logic.test.ts`.
+   */
+  summary: {
+    title: 'Résumé',
+    close: 'Fermer',
+    previousMonth: 'Mois précédent',
+    nextMonth: 'Mois suivant',
+    incomeLabel: 'Revenus',
+    expenseLabel: 'Dépenses',
+    balanceLabel: 'Solde du mois',
+    empty: 'Aucun mouvement pour ce mois.',
+    loading: 'Chargement des mouvements…',
+    loadError: 'Impossible de charger les mouvements. Réessayez.',
+  },
 } as const;

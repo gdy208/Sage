@@ -1,3 +1,4 @@
+import type { YearMonth } from './balances';
 import { validateLocalDate, type LocalDate } from './validation';
 
 /**
@@ -67,4 +68,24 @@ export function formatFrenchDate(date: LocalDate): string {
   const month = Number(date.slice(5, 7));
   const day = Number(date.slice(8, 10));
   return `${day} ${FRENCH_MONTHS[month - 1]} ${year}`;
+}
+
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Format a canonical `YYYY-MM` month key in French long form:
+ * `formatFrenchMonth('2026-11')` → `'novembre 2026'` — the header of the
+ * monthly summary's month switcher (issue #15). Like `formatFrenchDate`, the
+ * key is parsed by hand (no `Date` object), so the month can never shift
+ * through a timezone conversion (§4.3: these are local calendar months).
+ *
+ * @throws RangeError when `month` is not a real `YYYY-MM` month key.
+ */
+export function formatFrenchMonth(month: YearMonth): string {
+  if (!MONTH_PATTERN.test(month)) {
+    throw new RangeError(`formatFrenchMonth: invalid month: ${JSON.stringify(month)}`);
+  }
+  const year = Number(month.slice(0, 4));
+  const monthOfYear = Number(month.slice(5, 7));
+  return `${FRENCH_MONTHS[monthOfYear - 1]} ${year}`;
 }

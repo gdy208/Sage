@@ -14,6 +14,7 @@ import { frenchStrings } from '../strings/fr';
 import { toLocalDate } from './firstRunLogic';
 import { groupMovementsByDay } from './homeLogic';
 import ManageScreen from './ManageScreen';
+import MonthlySummaryScreen from './MonthlySummaryScreen';
 
 export interface HomeScreenProps {
   readonly driver: SqlDriver;
@@ -31,8 +32,8 @@ type HomeState =
   | { readonly status: 'error' }
   | { readonly status: 'ready'; readonly rows: readonly MovementListRow[] };
 
-/** Which top-level view is on screen: the movement list, or the manage screen. */
-type HomeView = 'list' | 'manage';
+/** Which top-level view is on screen: the list, the manage screen, or the monthly summary. */
+type HomeView = 'list' | 'manage' | 'summary';
 
 /** French movement type labels, keyed by the stored type (issue #13). */
 const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
@@ -86,22 +87,24 @@ function MovementRow({ row }: { readonly row: MovementListRow }) {
 }
 
 /**
- * Home movement list (issue #13) wired to the management screen (issue #12):
- * movements grouped by local calendar day with French day headers
- * (`formatFrenchDate`), each row showing type, signed amount, category or
- * wallet route, wallet and an optional note.
+ * Home movement list (issue #13) wired to the management screen (issue #12)
+ * and to the monthly summary (issue #15): movements grouped by local
+ * calendar day with French day headers (`formatFrenchDate`), each row
+ * showing type, signed amount, category or wallet route, wallet and an
+ * optional note.
  *
- * Navigation is deliberately minimal (no navigation library): a `Gérer`
- * button in the top bar opens `ManageScreen` under a wrapper header whose
- * `Fermer` button closes it. Closing bumps a reload token, so the list
- * re-reads the repository and renamed wallet or category names appear
- * immediately. Loading and empty states are French; transfers render
- * straight from the joined data layer.
+ * Navigation is deliberately minimal (no navigation library): the top bar's
+ * `Gérer` button opens `ManageScreen` and its `Résumé` button opens
+ * `MonthlySummaryScreen`, each under a wrapper header whose `Fermer` button
+ * closes it. Closing bumps a reload token, so the list re-reads the
+ * repository and renamed wallet or category names appear immediately.
+ * Loading and empty states are French; transfers render straight from the
+ * joined data layer.
  */
 export default function HomeScreen({ driver }: HomeScreenProps) {
   const [state, setState] = useState<HomeState>({ status: 'loading' });
   const [view, setView] = useState<HomeView>('list');
-  /** Bumped when the manage screen closes: rows reload under it. */
+  /** Bumped when a subscreen (manage or summary) closes: rows reload under it. */
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
@@ -125,6 +128,11 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
   }, [driver, reloadToken]);
 
   function closeManage(): void {
+    setView('list');
+    setReloadToken((token) => token + 1);
+  }
+
+  function closeSummary(): void {
     setView('list');
     setReloadToken((token) => token + 1);
   }
@@ -163,6 +171,29 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
     );
   }
 
+  if (view === 'summary') {
+    // Same wrapper pattern as the manage branch: presentation reads the
+    // clock once and passes the local "today" down, so the summary screen
+    // can clamp its month switcher without ever reading a clock itself (§4.5).
+    return (
+      <View style={styles.container}>
+        <View style={styles.topBar}>
+          <Text style={styles.topTitle}>{frenchStrings.summary.title}</Text>
+          <Pressable
+            onPress={closeSummary}
+            style={styles.manageButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.manageLabel}>{frenchStrings.summary.close}</Text>
+          </Pressable>
+        </View>
+        <View style={styles.manageBody}>
+          <MonthlySummaryScreen driver={driver} today={toLocalDate(new Date())} />
+        </View>
+      </View>
+    );
+  }
+
   const sections: DaySection[] = groupMovementsByDay(state.rows).map((group) => ({
     day: group.day,
     data: group.movements,
@@ -172,13 +203,22 @@ export default function HomeScreen({ driver }: HomeScreenProps) {
     <View style={styles.container}>
       <View style={styles.topBar}>
         <Text style={styles.topTitle}>{frenchStrings.appName}</Text>
-        <Pressable
-          onPress={() => setView('manage')}
-          style={styles.manageButton}
-          accessibilityRole="button"
-        >
-          <Text style={styles.manageLabel}>{frenchStrings.manage.title}</Text>
-        </Pressable>
+        <View style={styles.topActions}>
+          <Pressable
+            onPress={() => setView('manage')}
+            style={styles.manageButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.manageLabel}>{frenchStrings.manage.title}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setView('summary')}
+            style={styles.manageButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.manageLabel}>{frenchStrings.summary.title}</Text>
+          </Pressable>
+        </View>
       </View>
       <SectionList<MovementListRow, DaySection>
         style={styles.list}
@@ -222,6 +262,11 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#20693b',
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   manageButton: {
     borderWidth: 1,
